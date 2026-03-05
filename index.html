@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoteMarket BE - Notes de cours validées</title>
+<style>
+    :root {
+        --primary: #007bff; /* Bleu universitaire standard */
+        --secondary: #343a40;
+        --accent: #ffc107; /* Jaune pour l'action */
+        --bg: #f8f9fa;
+        --text: #212529;
+    }
+
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 0; color: var(--text); }
+    
+    /* Header */
+    header { background: var(--secondary); color: white; text-align: center; padding: 40px 20px; border-bottom: 5px solid var(--accent); }
+    header h1 { margin: 0; font-size: 2.2rem; }
+    header p { font-size: 1.1rem; opacity: 0.9; margin-top: 10px; }
+
+    /* Container & Filters */
+    .container { max-width: 1000px; margin: auto; padding: 20px; }
+    
+    .filters {
+        background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; margin-bottom: 30px;
+    }
+    select { padding: 12px; border: 1px solid #ced4da; border-radius: 5px; flex: 1; min-width: 200px; font-size: 1rem; }
+
+    /* Grid de Notes */
+    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    
+    .card { 
+        background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); 
+        transition: transform 0.2s, box-shadow 0.2s; display: flex; flex-direction: column;
+        border: 1px solid #e9ecef;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.12); }
+    
+    .card-header { 
+        background: #e9ecef; padding: 10px 15px; font-size: 0.85rem; color: #495057; font-weight: bold;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .code-badge { background: var(--secondary); color: white; padding: 2px 8px; border-radius: 4px; font-family: monospace; font-size: 0.9rem;}
+    
+    .card-body { padding: 20px; flex-grow: 1; display: flex; flex-direction: column; }
+    .uni-tag { font-size: 0.8rem; color: var(--primary); text-transform: uppercase; font-weight: bold; margin-bottom: 5px; letter-spacing: 0.5px;}
+    
+    h3 { margin: 5px 0 10px 0; font-size: 1.1rem; line-height: 1.4; color: #000; }
+    
+    .prof-info { display: flex; align-items: center; font-size: 0.9rem; color: #6c757d; margin-bottom: 15px; font-style: italic;}
+    .prof-icon { margin-right: 5px; }
+
+    .desc { font-size: 0.9rem; color: #444; margin-bottom: 20px; flex-grow: 1; line-height: 1.5; }
+    
+    button.cta {
+        background: var(--primary); color: white; border: none; padding: 12px; width: 100%; border-radius: 5px;
+        cursor: pointer; font-size: 1rem; font-weight: 600; transition: background 0.2s;
+    }
+    button.cta:hover { background: #0056b3; }
+
+    /* Modal */
+    .modal {
+        display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%;
+        background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; backdrop-filter: blur(2px);
+    }
+    .modal-content {
+        background: white; padding: 30px; border-radius: 8px; width: 90%; max-width: 450px; text-align: left; position: relative;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    .close { position: absolute; top: 15px; right: 20px; font-size: 24px; cursor: pointer; color: #aaa; }
+    
+    .modal-details { background: #f1f3f5; padding: 15px; border-radius: 5px; margin: 15px 0; font-size: 0.9rem;}
+    .modal-details strong { display: block; margin-bottom: 5px; color: var(--secondary);}
+
+    input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ced4da; border-radius: 5px; box-sizing: border-box; }
+
+    /* Notification */
+    #notification {
+        position: fixed; bottom: 20px; right: 20px; background: #28a745; color: white; padding: 15px 25px; 
+        border-radius: 5px; display: none; box-shadow: 0 2px 10px rgba(0,0,0,0.2); animation: fadeIn 0.5s; z-index: 2000;
+    }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>🇧🇪 NoteMarket</h1>
+    <p>La plateforme d'échange de notes pour les étudiants belges.</p>
+</header>
+
+<div class="container">
+    <div class="filters">
+        <select id="filter-uni" onchange="filterNotes()">
+            <option value="all">Toutes les Universités</option>
+            <option value="UCLouvain">UCLouvain</option>
+            <option value="ULB">ULB (Bruxelles)</option>
+            <option value="ULiège">ULiège</option>
+            <option value="UNamur">UNamur</option>
+            <option value="UMONS">UMONS</option>
+        </select>
+        <select id="filter-filiere" onchange="filterNotes()">
+            <option value="all">Toutes les Filières</option>
+            <option value="Droit">Droit</option>
+            <option value="Eco">Économie & Gestion</option>
+            <option value="Polytech">Polytech / Sciences</option>
+            <option value="Philo">Philo & Lettres</option>
+            <option value="Psycho">Psychologie</option>
+        </select>
+    </div>
+
+    <div id="notes-list" class="notes-grid">
+        </div>
+</div>
+
+<div id="interestModal" class="modal">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2 style="margin-top:0;">Demander l'accès</h2>
+        <p style="color:#666; font-size: 0.95rem;">Remplissez ce formulaire pour entrer en contact avec l'étudiant qui partage ces notes.</p>
+        
+        <div class="modal-details">
+            <div id="modal-course-info"></div>
+        </div>
+
+        <form id="leadForm">
+            <label style="font-size: 0.9rem; font-weight: bold;">Vos informations</label>
+            <input type="text" id="nom" placeholder="Prénom Nom" required>
+            <input type="email" id="email" placeholder="Email étudiant (@student...)" required>
+            <input type="hidden" id="selectedCourseId">
+            <button type="submit" class="cta" style="margin-top: 15px;">Envoyer la demande</button>
+        </form>
+    </div>
+</div>
+
+<div id="notification">Demande envoyée !</div>
+
+<script>
+    // 1. DATA : Vrais cours/codes belges
+    const notesData = [
+        { 
+            id: 1, 
+            uni: "UNamur", 
+            filiere: "Eco", 
+            code: "ECONM101", 
+            matiere: "Principes d'économie politique", 
+            prof: "A. de Crombrugghe", 
+            titre: "Synthèse complète + Graphiques", 
+            desc: "Résumé structuré du Syllabus. Focus sur l'offre et la demande et les élasticités."
+        },
+        { 
+            id: 2, 
+            uni: "UCLouvain", 
+            filiere: "Droit", 
+            code: "LDROI1223", 
+            matiere: "Droit constitutionnel I", 
+            prof: "M. Verdussen", 
+            titre: "Fiches d'arrêts majeurs & Structure de l'État", 
+            desc: "Fiches de révision optimisées pour l'examen oral. Inclut les révisions de la 6ème réforme."
+        },
+        { 
+            id: 3, 
+            uni: "ULB", 
+            filiere: "Psycho", 
+            code: "PSYC-E-1004", 
+            matiere: "Psychologie sociale", 
+            prof: "L. Licata", 
+            titre: "Notes de cours complètes (Q1)", 
+            desc: "Retranscription fidèle du cours oral + slides intégrées. Idéal pour ceux qui ont raté des cours."
+        },
+        { 
+            id: 4, 
+            uni: "ULiège", 
+            filiere: "Polytech", 
+            code: "PHYS0903", 
+            matiere: "Physique générale", 
+            prof: "H. Caps", 
+            titre: "Formulaire et Résolutions d'exos", 
+            desc: "Toutes les formules à connaître et 10 exercices d'examens précédents résolus étape par étape."
+        },
+        { 
+            id: 5, 
+            uni: "UMONS", 
+            filiere: "Eco", 
+            code: "GEST1010", 
+            matiere: "Comptabilité générale", 
+            prof: "M. Compte", 
+            titre: "Les écritures comptables de base", 
+            desc: "Tableau récapitulatif Débit/Crédit et exemples concrets (TVA, Factures, Amortissements)."
+        },
+        { 
+            id: 6, 
+            uni: "ULB", 
+            filiere: "Droit", 
+            code: "DROI-C-2002", 
+            matiere: "Droit des obligations", 
+            prof: "P. Wéry", 
+            titre: "Synthèse Responsabilité Civile", 
+            desc: "Focus sur la faute, le dommage et le lien de causalité. Avec jurisprudence récente."
+        },
+        { 
+            id: 7, 
+            uni: "UCLouvain", 
+            filiere: "Philo", 
+            code: "LFILO1130", 
+            matiere: "Logique et argumentation", 
+            prof: "T. Lucas", 
+            titre: "Schémas de logique formelle", 
+            desc: "Aide-mémoire pour les syllogismes et les connecteurs logiques."
+        }
+    ];
+
+    const notesContainer = document.getElementById('notes-list');
+
+    // 2. RENDER
+    function renderNotes(uniFilter = "all", filiereFilter = "all") {
+        notesContainer.innerHTML = ""; 
+
+        const filteredNotes = notesData.filter(note => {
+            const matchUni = (uniFilter === "all" || note.uni === uniFilter);
+            const matchFiliere = (filiereFilter === "all" || note.filiere === filiereFilter);
+            return matchUni && matchFiliere;
+        });
+
+        if (filteredNotes.length === 0) {
+            notesContainer.innerHTML = "<p style='grid-column: 1/-1; text-align: center; color: #666;'>Aucune note pour le moment dans cette catégorie.</p>";
+            return;
+        }
+
+        filteredNotes.forEach(note => {
+            const card = `
+                <div class="card">
+                    <div class="card-header">
+                        <span class="code-badge">${note.code}</span>
+                        <span>${note.uni}</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="uni-tag">${note.matiere}</div>
+                        <h3>${note.titre}</h3>
+                        <div class="prof-info">
+                            <span class="prof-icon">👨‍🏫</span> Prof. ${note.prof}
+                        </div>
+                        <p class="desc">${note.desc}</p>
+                        <button class="cta" onclick="openModal(${note.id})">Demander l'accès</button>
+                    </div>
+                </div>
+            `;
+            notesContainer.innerHTML += card;
+        });
+    }
+
+    // 3. LOGIC
+    function filterNotes() {
+        const uni = document.getElementById('filter-uni').value;
+        const filiere = document.getElementById('filter-filiere').value;
+        renderNotes(uni, filiere);
+    }
+
+    // Modal
+    const modal = document.getElementById("interestModal");
+    const form = document.getElementById("leadForm");
+
+    function openModal(id) {
+        const note = notesData.find(n => n.id === id);
+        if(note) {
+            document.getElementById("selectedCourseId").value = note.id;
+            // Mise à jour des détails dans la modale
+            document.getElementById("modal-course-info").innerHTML = `
+                <strong>${note.code} - ${note.matiere}</strong>
+                <span>Prof. ${note.prof} (${note.uni})</span><br>
+                <span style="font-size:0.85rem; color:#555; margin-top:5px; display:block;">${note.titre}</span>
+            `;
+            modal.style.display = "flex";
+        }
+    }
+
+    function closeModal() {
+        modal.style.display = "none";
+    }
+
+    window.onclick = function(event) {
+        if (event.target == modal) { closeModal(); }
+    }
+
+    form.addEventListener("submit", function(e) {
+        e.preventDefault();
+        
+        const nom = document.getElementById("nom").value;
+        const noteId = document.getElementById("selectedCourseId").value;
+        const note = notesData.find(n => n.id == noteId);
+
+        console.log("LEAD BELGIQUE :", { nom, code: note.code, matiere: note.matiere, uni: note.uni });
+        
+        closeModal();
+        const notif = document.getElementById("notification");
+        notif.style.display = "block";
+        notif.innerText = `Merci ${nom} ! La demande pour "${note.code}" a été envoyée.`;
+        
+        setTimeout(() => { notif.style.display = "none"; }, 4000);
+        form.reset();
+    });
+
+    renderNotes();
+</script>
+
+</body>
+</html>
